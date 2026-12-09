@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>直播播放 · WHEP</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0f14'/%3E%3Cpath d='M12 9.5v13l11-6.5z' fill='%234ec9a5'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0b0f14;
+    --panel:#121a22;
+    --line:#22303c;
+    --txt:#e9eff5;
+    --muted:#8fa0b0;
+    --accent:#4ec9a5;
+    --warn:#e8b04b;
+    --bad:#e8695f;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg);color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    font-size:15px;line-height:1.6;
+    padding:14px 14px 28px;
+    max-width:720px;margin:0 auto;
+  }
+
+  /* ===== 顶部 ===== */
+  .top{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px}
+  .top h1{font-size:17px;font-weight:600;margin:0;letter-spacing:.3px}
+  .badge{
+    display:inline-flex;align-items:center;gap:6px;
+    font-size:12px;color:var(--muted);
+    background:var(--panel);border:1px solid var(--line);
+    border-radius:999px;padding:3px 10px;white-space:nowrap;
+  }
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:0 0 auto}
+  .dot.on{background:var(--accent)}
+  .dot.off{background:var(--bad)}
+  .dot.wait{background:var(--warn);animation:blink 1.1s infinite}
+  @keyframes blink{50%{opacity:.25}}
+
+  /* ===== 播放区 ===== */
+  .stage{
+    position:relative;background:#000;border:1px solid var(--line);
+    border-radius:12px;overflow:hidden;aspect-ratio:16/9;
+    display:flex;align-items:center;justify-content:center;
+  }
+  video{width:100%;height:100%;display:block;object-fit:contain;background:#000}
+
+  .veil{
+    position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:10px;
+    background:radial-gradient(120% 100% at 50% 0%,#16202a 0%,#070b0f 100%);
+    text-align:center;padding:16px;
+  }
+  .veil.hide{display:none}
+  .veil .msg{font-size:13px;color:var(--muted);max-width:270px;line-height:1.5}
+  .veil .msg.strong{color:var(--txt);font-size:14px}
+
+  .playbtn{
+    width:66px;height:66px;border-radius:50%;border:none;
+    background:var(--accent);color:#04231a;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 6px 24px rgba(78,201,165,.28);
+  }
+  .playbtn:active{transform:scale(.96)}
+  .playbtn:disabled{background:#2a3a45;color:#6d8298;box-shadow:none}
+  .playbtn svg{width:26px;height:26px;margin-left:3px}
+
+  .spin{
+    width:26px;height:26px;border-radius:50%;
+    border:2px solid #2b3b47;border-top-color:var(--accent);
+    animation:rot .8s linear infinite;
+  }
+  @keyframes rot{to{transform:rotate(360deg)}}
+
+  /* ===== 控制条 ===== */
+  .bar{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+  .bar button{
+    height:44px;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel);color:var(--txt);font-size:14px;
+    display:flex;align-items:center;justify-content:center;gap:6px;
+    font-family:inherit;cursor:pointer;
+  }
+  .bar button:active{background:#1a242e}
+  .bar button svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.7}
+  .bar button[data-on="1"]{border-color:#2f5e50;color:var(--accent)}
+
+  /* ===== 状态行 ===== */
+  .stats{
+    display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;
+    font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;
+  }
+  .stats span b{color:var(--txt);font-weight:500}
+
+  /* ===== 折叠面板 ===== */
+  details{
+    margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  }
+  summary{
+    padding:12px 14px;font-size:14px;cursor:pointer;list-style:none;
+    display:flex;align-items:center;justify-content:space-between;
+  }
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:"";width:7px;height:7px;border-right:1.5px solid var(--muted);
+    border-bottom:1.5px solid var(--muted);transform:rotate(45deg);transition:.2s}
+  details[open] summary::after{transform:rotate(-135deg)}
+  .body{padding:0 14px 14px;border-top:1px solid var(--line)}
+
+  label{display:block;font-size:12px;color:var(--muted);margin:12px 0 5px}
+  input[type=text]{
+    width:100%;height:42px;padding:0 11px;font-size:14px;font-family:inherit;
+    background:#0c141b;border:1px solid var(--line);border-radius:9px;color:var(--txt);
+  }
+  input[type=text]:focus{outline:none;border-color:#2f5e50}
+  .row{display:flex;gap:8px;margin-top:12px}
+  .row button{
+    flex:1;height:42px;border-radius:9px;border:1px solid var(--line);
+    background:#17222c;color:var(--txt);font-size:14px;font-family:inherit;cursor:pointer;
+  }
+  .row button.primary{background:var(--accent);border-color:var(--accent);color:#04231a;font-weight:600}
+
+  .tip{font-size:12.5px;color:var(--muted);line-height:1.65;margin:12px 0 0}
+  .tip code{
+    background:#0c141b;border:1px solid var(--line);border-radius:5px;
+    padding:1px 5px;font-size:12px;word-break:break-all;color:#b8c7d5;
+    font-family:ui-monospace,Menlo,Consolas,monospace;
+  }
+  .tip ol{margin:8px 0 0;padding-left:18px}
+  .tip li{margin-bottom:5px}
+
+  .toast{
+    position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);
+    background:#1d2a35;color:var(--txt);border:1px solid var(--line);
+    padding:9px 16px;border-radius:10px;font-size:13px;opacity:0;
+    pointer-events:none;transition:.22s;max-width:88vw;text-align:center;z-index:9;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  @media (min-width:768px){
+    body{font-size:15.5px;padding-top:24px}
+    .top h1{font-size:19px}
+  }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <h1>直播播放 · WHEP</h1>
+  <span class="badge"><i class="dot wait" id="liveDot"></i><span id="liveTxt">检测中</span></span>
+</div>
+
+<!-- ===== 播放区 ===== -->
+<div class="stage" id="stage">
+  <video id="video" playsinline webkit-playsinline autoplay></video>
+  <div class="veil" id="veil">
+    <button class="playbtn" id="bigPlay" aria-label="播放">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.2v13.6L19 12z"/></svg>
+    </button>
+    <p class="msg" id="veilMsg">点击开始播放<br>WebRTC 低延迟（约 0.3–1 秒）</p>
+  </div>
+</div>
+
+<!-- ===== 控制条 ===== -->
+<div class="bar">
+  <button id="btnPlay">
+    <svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>播放
+  </button>
+  <button id="btnStop">
+    <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>停止
+  </button>
+  <button id="btnMute" data-on="0">
+    <svg viewBox="0 0 24 24"><path d="M11 5 6.5 9H3v6h3.5L11 19z"/><path d="M16 9.5c1.2 1.2 1.2 3.8 0 5"/></svg>静音
+  </button>
+  <button id="btnFull">
+    <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>全屏
+  </button>
+</div>
+
+<div class="stats">
+  <span>连接 <b id="stConn">—</b></span>
+  <span>画面 <b id="stRes">—</b></span>
+  <span>码率 <b id="stRate">—</b></span>
+  <span>延迟 <b id="stLat">—</b></span>
+</div>
+
+<!-- ===== 设置 ===== -->
+<details>
+  <summary>播放地址设置</summary>
+  <div class="body">
+    <label for="txtStream">流名称（stream）</label>
+    <input type="text" id="txtStream" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="livestream">
+    <div class="row">
+      <button class="primary" id="btnApply">应用并重连</button>
+      <button id="btnReset">恢复默认</button>
+    </div>
+    <p class="tip">只填流名称就行（服务器地址已内置）。推流时用的名字跟这里保持一致即可，改完会自动记在本机浏览器里。</p>
+  </div>
+</details>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var BASE = 'http://47.108.67.242:1985';
+  var APP  = 'live';
+  var DEFAULT_STREAM = 'livestream';
+  var LS_KEY = 'srs_whep_stream_name';
+
+  var el = function (id) { return document.getElementById(id); };
+  var video = el('video'), veil = el('veil'), veilMsg = el('veilMsg'), bigPlay = el('bigPlay');
+  var stage = el('stage'), toastEl = el('toast');
+
+  var cfg = loadCfg();
+  var pc = null;
+  var statsTimer = null;
+  var lastBytes = 0, lastTs = 0, lastAudioBytes = 0, liveTimer = null;
+
+  function loadCfg() {
+    try {
+      var s = localStorage.getItem(LS_KEY);
+      if (s) return { stream: s };
+    } catch (e) {}
+    return { stream: DEFAULT_STREAM };
+  }
+  function saveCfg() {
+    try { localStorage.setItem(LS_KEY, cfg.stream); } catch (e) {}
+  }
+
+  /* 由流名称拼出实际的 WHEP 地址（对用户隐藏） */
+  function whepUrl() {
+    return BASE + '/rtc/v1/whep/?app=' + encodeURIComponent(APP) + '&stream=' + encodeURIComponent(cfg.stream);
+  }
+  function apiUrl() { return BASE; }
+
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { toastEl.classList.remove('show'); }, 2200);
+  }
+  function setVeil(html, spinning) {
+    if (html === null) { veil.classList.add('hide'); return; }
+    veil.classList.remove('hide');
+    veil.innerHTML = (spinning ? '<div class="spin"></div>' : '') + '<p class="msg">' + html + '</p>';
+  }
+  function setConn(t) { el('stConn').textContent = t; }
+  function setLive(state, txt) {
+    el('liveDot').className = 'dot ' + state;
+    el('liveTxt').textContent = txt;
+  }
+
+  /* ===== 推流状态检测 ===== */
+  function checkLive() {
+    var s = { app: APP, stream: cfg.stream };
+    var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var tid = setTimeout(function () { if (ctl) ctl.abort(); }, 6000);
+
+    fetch(apiUrl() + '/api/v1/streams/', { cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        clearTimeout(tid);
+        var list = (j && j.streams) || [];
+        var hit = null;
+        for (var i = 0; i < list.length; i++) {
+          if (list[i].name === s.stream && (!list[i].app || list[i].app === s.app)) { hit = list[i]; break; }
+        }
+        var active = !!(hit && hit.publish && hit.publish.active);
+        if (active) {
+          var cb = (hit.clients || 0);
+          setLive('on', '推流中' + (cb ? ' · ' + cb + ' 人观看' : ''));
+        } else {
+          setLive('off', '无推流');
+        }
+      })
+      .catch(function () {
+        clearTimeout(tid);
+        setLive('wait', '状态未知');
+      });
+  }
+
+  /* ===== ICE 收集完成（或超时） ===== */
+  function waitIce(pc, ms) {
+    return new Promise(function (resolve) {
+      if (pc.iceGatheringState === 'complete') return resolve();
+      var done = false;
+      var finish = function () { if (!done) { done = true; resolve(); } };
+      var t = setTimeout(finish, ms || 1800);
+      pc.addEventListener('icegatheringstatechange', function () {
+        if (pc.iceGatheringState === 'complete') { clearTimeout(t); finish(); }
+      });
+    });
+  }
+
+  function stop() {
+    if (statsTimer) { clearInterval(statsTimer); statsTimer = null; }
+    if (pc) {
+      try { pc.getSenders().forEach(function (s) {}); pc.close(); } catch (e) {}
+      pc = null;
+    }
+    try { video.srcObject = null; } catch (e) {}
+    stage.style.aspectRatio = '16 / 9';
+    setConn('已停止'); el('stRes').textContent = '—';
+    el('stRate').textContent = '—'; el('stLat').textContent = '—';
+  }
+
+  function startStats() {
+    if (statsTimer) clearInterval(statsTimer);
+    lastBytes = 0; lastTs = 0;
+    statsTimer = setInterval(function () {
+      if (!pc) return;
+      pc.getStats(null).then(function (report) {
+        report.forEach(function (s) {
+          if (s.type === 'inbound-rtp' && s.kind === 'video') {
+            if (s.frameWidth) el('stRes').textContent = s.frameWidth + '×' + s.frameHeight;
+            var now = s.timestamp;
+            if (lastTs && s.bytesReceived >= lastBytes) {
+              var kbps = (s.bytesReceived - lastBytes) * 8 / (now - lastTs);
+              if (isFinite(kbps) && kbps >= 0) el('stRate').textContent = Math.round(kbps) + ' kbps';
+            }
+            lastBytes = s.bytesReceived; lastTs = now;
+            if (s.jitterBufferDelay && s.jitterBufferEmittedCount) {
+              var lat = s.jitterBufferDelay / s.jitterBufferEmittedCount * 1000;
+              if (isFinite(lat)) el('stLat').textContent = Math.round(lat) + ' ms';
+            }
+          }
+        });
+      }).catch(function () {});
+    }, 2000);
+  }
+
+  function play() {
+    stop();
+    setVeil('<span class="spin"></span><br>正在连接…', false);
+    bigPlay.disabled = true;
+    setConn('连接中');
+
+    if (!window.RTCPeerConnection) {
+      setVeil('当前浏览器不支持 WebRTC<br>请换 Chrome / Safari 打开', false);
+      bigPlay.disabled = false;
+      setConn('不支持');
+      return;
+    }
+
+    var connection = new RTCPeerConnection({ iceServers: [] });
+    pc = connection;
+
+    connection.addTransceiver('video', { direction: 'recvonly' });
+    connection.addTransceiver('audio', { direction: 'recvonly' });
+
+    connection.ontrack = function (e) {
+      if (e.streams && e.streams[0]) {
+        video.srcObject = e.streams[0];
+      } else {
+        if (!video.srcObject) video.srcObject = new MediaStream();
+        video.srcObject.addTrack(e.track);
+      }
+      video.play().then(function () {
+        setVeil(null);
+      }).catch(function () {
+        setVeil('已连接，点一下画面开始播放', false);
+      });
+    };
+
+    connection.onconnectionstatechange = function () {
+      var st = connection.connectionState;
+      var map = { new: '准备', connecting: '连接中', connected: '已连接', disconnected: '断开', failed: '失败', closed: '关闭' };
+      setConn(map[st] || st);
+      if (st === 'connected') {
+        setVeil(null);
+        bigPlay.disabled = false;
+        checkLive();
+      } else if (st === 'failed') {
+        setVeil('媒体通道没打通<br>可能是网络封了 UDP，换个网络或改用 HTTP-FLV', false);
+        bigPlay.disabled = false;
+        stop();
+        setConn('失败');
+      } else if (st === 'disconnected') {
+        setVeil('连接中断，点播放重连', false);
+      }
+    };
+
+    var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timeout = setTimeout(function () { if (ctl) ctl.abort(); }, 12000);
+
+    connection.createOffer()
+      .then(function (offer) {
+        return connection.setLocalDescription(offer);
+      })
+      .then(function () { return waitIce(connection, 1800); })
+      .then(function () {
+        return fetch(whepUrl(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/sdp', 'Accept': 'application/sdp' },
+          body: connection.localDescription.sdp,
+          signal: ctl ? ctl.signal : undefined
+        });
+      })
+      .then(function (res) {
+        if (!res.ok) {
+          var err = new Error('http_' + res.status);
+          err.status = res.status;
+          throw err;
+        }
+        return res.text();
+      })
+      .then(function (sdp) {
+        clearTimeout(timeout);
+        return connection.setRemoteDescription({ type: 'answer', sdp: sdp });
+      })
+      .then(function () {
+        startStats();
+      })
+      .catch(function (e) {
+        clearTimeout(timeout);
+        bigPlay.disabled = false;
+        var msg;
+        if (e && e.status === 503) {
+          msg = '服务器上没有这路流<br>推流端还没推 / 已断流';
+        } else if (e && e.status === 404) {
+          msg = '流名称不对<br>检查上面填的名字和推流端是否一致';
+        } else if (e && e.name === 'AbortError') {
+          msg = '请求超时<br>检查手机能否访问 1985 端口';
+        } else if (e instanceof TypeError) {
+          msg = '连不上流服务<br>页面用 https 打开会被拦，请换 http';
+        } else {
+          msg = '连接失败<br>' + (e && e.message ? e.message : '未知错误');
+        }
+        setVeil(msg, false);
+        setConn('失败');
+        if (pc) { try { pc.close(); } catch (x) {} pc = null; }
+        checkLive();
+      });
+  }
+
+  /* ===== 事件绑定 ===== */
+  video.addEventListener('loadedmetadata', function () {
+    if (video.videoWidth && video.videoHeight) {
+      stage.style.aspectRatio = video.videoWidth + ' / ' + video.videoHeight;
+    }
+  });
+  bigPlay.addEventListener('click', play);
+  el('btnPlay').addEventListener('click', play);
+  el('btnStop').addEventListener('click', function () {
+    stop();
+    setVeil('<span class="strong">已停止</span><br>点播放重新连接', false);
+    bigPlay.disabled = false;
+  });
+  el('btnMute').addEventListener('click', function () {
+    video.muted = !video.muted;
+    this.dataset.on = video.muted ? '1' : '0';
+    this.lastChild.nodeValue = video.muted ? '取消静音' : '静音';
+  });
+  el('btnFull').addEventListener('click', function () {
+    if (video.webkitEnterFullscreen) { video.webkitEnterFullscreen(); return; }
+    if (document.fullscreenElement) { document.exitFullscreen(); return; }
+    if (stage.requestFullscreen) { stage.requestFullscreen(); }
+    else if (stage.webkitRequestFullscreen) { stage.webkitRequestFullscreen(); }
+    else { toast('当前浏览器不支持全屏'); }
+  });
+
+  el('txtStream').value = cfg.stream;
+
+  el('txtStream').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); el('btnApply').click(); }
+  });
+
+  el('btnApply').addEventListener('click', function () {
+    var name = el('txtStream').value.trim();
+    if (!name) { toast('流名称不能为空'); return; }
+    if (!/^[A-Za-z0-9._-]+$/.test(name)) { toast('流名称只能用字母、数字、下划线、点和横线'); return; }
+    cfg.stream = name;
+    saveCfg();
+    el('txtStream').value = name;
+    toast('已保存，正在重连「' + name + '」');
+    checkLive();
+    play();
+  });
+
+  el('btnReset').addEventListener('click', function () {
+    cfg.stream = DEFAULT_STREAM;
+    saveCfg();
+    el('txtStream').value = cfg.stream;
+    toast('已恢复默认流名称');
+    checkLive();
+  });
+
+  /* 进入页面先探一次流状态，每 15 秒刷新 */
+  checkLive();
+  liveTimer = setInterval(checkLive, 15000);
+  window.addEventListener('pagehide', function () { stop(); clearInterval(liveTimer); });
+})();
+</script>
+</body>
+</html>
