@@ -1,0 +1,13 @@
+version: "3"
+services:
+  srs:
+    build: .
+    container_name: srs-server
+    restart: always
+    network_mode: host
+    # 如果使用 bridge 网络，需映射以下端口并修改 srs.conf 中的 candidate 为宿主机公网IP
+    # ports:
+    #   - "1935:1935"    # RTMP
+    #   - "8080:8080"    # HTTP Server (播放器页面)
+    #   - "1985:1985"    # HTTP API
+    #   - "8000:8000/udp" # WebRTC
