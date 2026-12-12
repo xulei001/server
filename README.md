@@ -24,6 +24,7 @@ docker logs srs-server
 | `auth_callback.py` | 推流鉴权回调服务，实时计算当天日期平方作为有效 key |
 | `srs/` | SRS 6.0 完整程序、配置及自带播放器页面 |
 | `mp.html` | 自定义播放页面 |
+| `srswebrtc/` | 当前服务器 SRS WebRTC 配置及页面（非 Docker，直接从运行实例导出） |
 
 ## 端口说明
 
@@ -40,6 +41,20 @@ docker logs srs-server
 - **今日示例**：20261210² = `410516630664100`
 - **推流地址**：`rtmp://<IP>/live/stream?key=410516630664100`
 - 鉴权服务在容器内自动运行，每日零点后自动使用新鉴权码，无需手动更新或重启
+
+## srswebrtc 目录说明
+该目录包含从当前运行服务器导出的 SRS WebRTC 相关文件，适用于裸机或非 Docker 部署场景：
+
+| 文件 | 来源路径 | 说明 |
+|------|----------|------|
+| `srs-main.conf` | `/opt/srs/conf/srs.conf` | SRS 主配置文件 |
+| `nginx-srs.conf` | `/etc/nginx/conf.d/srs.conf` | Nginx 反向代理配置（WHIP/WHEP → SRS API，静态文件 → SRS HTTP） |
+| `index.html` | `/opt/srs/objs/nginx/html/index.html` | 首页 |
+| `push.html` | `/opt/srs/objs/nginx/html/push.html` | 推流页面 |
+| `play.html` | `/opt/srs/objs/nginx/html/play.html` | 播放页面 |
+| `srs.sdk.js` | `/opt/srs/objs/nginx/html/srs.sdk.js` | SRS JavaScript SDK，被上述页面依赖 |
+
+> ⚠️ 注意：此目录文件来自实际运行实例，与根目录 Docker 部署方案相互独立。如用于新环境部署，需根据目标机器 IP 修改 `srs-main.conf` 中的 `candidate` 字段，并确保 Nginx 已正确配置反向代理。
 
 ## 注意事项
 
