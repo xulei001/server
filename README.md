@@ -12,6 +12,7 @@
 | `push.html` | WebRTC/RTMP 推流页面 | `/opt/srs/objs/nginx/html/push.html` |
 | `play.html` | WebRTC/HTTP-FLV 播放页面 | `/opt/srs/objs/nginx/html/play.html` |
 | `srs.sdk.js` | SRS JavaScript SDK | `/opt/srs/objs/nginx/html/srs.sdk.js` |
+| `3e10017492ac4bb9849b3890deb8f1b1.txt` | 微信公众号域名验证文件 | `/opt/srs/objs/nginx/html/3e10017492ac4bb9849b3890deb8f1b1.txt` |
 
 ## 前置条件
 
