@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WHIP 推流</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, sans-serif; background: #1a1a2e; color: #eee; display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 20px; }
+h1 { margin: 20px 0; font-size: 1.5rem; }
+#preview { width: 100%; max-width: 960px; aspect-ratio: 16/9; background: #000; border-radius: 8px; overflow: hidden; position: relative; }
+video { width: 100%; height: 100%; object-fit: contain; }
+.controls { margin-top: 20px; display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+button { padding: 12px 28px; border: none; border-radius: 6px; font-size: 1rem; cursor: pointer; transition: all 0.2s; }
+#btnStart { background: #4caf50; color: #fff; }
+#btnStart:hover { background: #43a047; }
+#btnStop { background: #f44336; color: #fff; }
+#btnStop:hover { background: #e53935; }
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+#status { margin-top: 16px; padding: 10px 20px; border-radius: 6px; font-size: 0.95rem; background: #16213e; word-break: break-all; max-width: 960px; text-align: center; }
+.status-idle { color: #aaa; }
+.status-live { color: #4caf50; font-weight: bold; }
+.status-error { color: #f44336; }
+.info { margin-top: 12px; font-size: 0.85rem; color: #888; max-width: 960px; text-align: center; }
+.source-tabs { margin-top: 16px; display: flex; gap: 0; border-radius: 6px; overflow: hidden; }
+.source-tabs button { padding: 10px 24px; border: none; font-size: 0.95rem; cursor: pointer; background: #2a2a4a; color: #aaa; transition: all 0.2s; border-radius: 0; }
+.source-tabs button.active { background: #2196f3; color: #fff; }
+.source-tabs button:hover:not(.active) { background: #3a3a5a; color: #ddd; }
+.option { margin-top: 12px; display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
+.option input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; }
+.option.hidden { display: none; }
+.stream-input { margin-top: 16px; display: flex; align-items: center; gap: 8px; font-size: 0.95rem; }
+.stream-input label { white-space: nowrap; }
+.stream-input input { padding: 8px 14px; border-radius: 6px; border: 1px solid #3a3a5a; background: #16213e; color: #eee; font-size: 0.95rem; width: 200px; }
+.stream-input input:focus { outline: none; border-color: #2196f3; }
+.cam-switch { margin-top: 8px; }
+.cam-switch button { padding: 8px 16px; font-size: 0.85rem; background: #2a2a4a; color: #ccc; border: none; border-radius: 6px; cursor: pointer; }
+.cam-switch button:hover { background: #3a3a5a; color: #fff; }
+.cam-switch button.active { background: #2196f3; color: #fff; }
+.play-code { margin-top: 10px; padding: 10px 20px; border-radius: 6px; background: #16213e; font-size: 0.9rem; color: #64b5f6; word-break: break-all; max-width: 960px; text-align: center; display: none; }
+.play-code a { color: #64b5f6; text-decoration: underline; }
+
+.pwd-modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 9999; justify-content: center; align-items: center; }
+.pwd-modal-overlay.show { display: flex; }
+.pwd-modal { background: #1e2a4a; border-radius: 10px; padding: 30px 36px; min-width: 320px; max-width: 90vw; box-shadow: 0 8px 32px rgba(0,0,0,0.5); text-align: center; }
+.pwd-modal h3 { margin-bottom: 16px; font-size: 1.1rem; color: #eee; }
+.pwd-modal input { width: 100%; padding: 10px 14px; border-radius: 6px; border: 1px solid #3a3a5a; background: #16213e; color: #eee; font-size: 1rem; margin-bottom: 16px; }
+.pwd-modal input:focus { outline: none; border-color: #2196f3; }
+.pwd-modal .pwd-btns { display: flex; gap: 10px; justify-content: center; }
+.pwd-modal .pwd-btns button { padding: 10px 28px; border: none; border-radius: 6px; font-size: 0.95rem; cursor: pointer; }
+.pwd-modal .pwd-confirm { background: #4caf50; color: #fff; }
+.pwd-modal .pwd-confirm:hover { background: #43a047; }
+.pwd-modal .pwd-cancel { background: #555; color: #ddd; }
+.pwd-modal .pwd-cancel:hover { background: #666; }
+.pwd-modal .pwd-error { color: #f44336; font-size: 0.85rem; margin-top: -10px; margin-bottom: 10px; display: none; }
+</style>
+</head>
+<body>
+<h1>📡 WHIP 推流</h1>
+<div class="stream-input">
+  <label for="streamName">流名称：</label>
+  <input type="text" id="streamName" value="livestream" placeholder="输入流名称" maxlength="64">
+</div>
+<div class="source-tabs">
+  <button id="tabScreen" class="active">🖥️ 屏幕共享</button>
+  <button id="tabCamera">📷 摄像头</button>
+</div>
+<div id="preview"><video id="localVideo" autoplay muted playsinline></video></div>
+<div id="screenOptions">
+  <div class="option">
+    <input type="checkbox" id="chkAudio" checked>
+    <label for="chkAudio">同时推送系统音频（共享屏幕时勾选「分享系统音频」）</label>
+  </div>
+</div>
+<div id="cameraOptions" class="hidden">
+  <div class="option cam-switch">
+    <button id="btnFlipCam">🔄 切换前后摄像头</button>
+  </div>
+  <div class="option cam-switch">
+    <button id="btnLandscape" class="active">📐 横屏</button>
+    <button id="btnPortrait">📱 竖屏</button>
+  </div>
+</div>
+<div class="controls">
+  <button id="btnStart">开始推流</button>
+  <button id="btnStop" disabled>停止推流</button>
+</div>
+<div id="status" class="status-idle">就绪 · 选择推流源后点击「开始推流」</div>
+<div id="playCodeBox" class="play-code"></div>
+<div class="info">推流协议: WHIP → /rtc/v1/whip/?app=live&stream=<span id="infoStream">livestream</span><br>观众通过 <a id="playPageLink" href="/play.html?code=livestream" target="_blank" style="color:#64b5f6">播放页面</a> 输入播放码观看</div>
+<script>
+var video = document.getElementById('localVideo');
+var btnStart = document.getElementById('btnStart');
+var btnStop = document.getElementById('btnStop');
+var statusEl = document.getElementById('status');
+var chkAudio = document.getElementById('chkAudio');
+var tabScreen = document.getElementById('tabScreen');
+var tabCamera = document.getElementById('tabCamera');
+var screenOptions = document.getElementById('screenOptions');
+var cameraOptions = document.getElementById('cameraOptions');
+var btnFlipCam = document.getElementById('btnFlipCam');
+var btnLandscape = document.getElementById('btnLandscape');
+var btnPortrait = document.getElementById('btnPortrait');
+var streamNameInput = document.getElementById('streamName');
+var infoStream = document.getElementById('infoStream');
+var playCodeBox = document.getElementById('playCodeBox');
+
+var pc = null, stream = null;
+var mode = 'screen';
+var facingMode = 'user';
+var camOrientation = 'landscape';
+
+var isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+if (isMobile) {
+  mode = 'camera';
+  tabScreen.classList.remove('active');
+  tabCamera.classList.add('active');
+  screenOptions.classList.add('hidden');
+  cameraOptions.classList.remove('hidden');
+}
+
+var hasDisplayMedia = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+if (!hasDisplayMedia) {
+  tabScreen.disabled = true;
+  tabScreen.style.opacity = '0.4';
+  tabScreen.title = '当前浏览器不支持屏幕共享';
+  if (mode === 'screen') {
+    mode = 'camera';
+    tabScreen.classList.remove('active');
+    tabCamera.classList.add('active');
+    screenOptions.classList.add('hidden');
+    cameraOptions.classList.remove('hidden');
+  }
+}
+
+streamNameInput.addEventListener('input', function() {
+  var v = streamNameInput.value.trim() || 'livestream';
+  infoStream.textContent = v;
+  document.getElementById('playPageLink').href = '/play.html?code=' + encodeURIComponent(v);
+});
+
+tabScreen.addEventListener('click', function() {
+  if (pc || !hasDisplayMedia) return;
+  mode = 'screen';
+  tabScreen.classList.add('active');
+  tabCamera.classList.remove('active');
+  screenOptions.classList.remove('hidden');
+  cameraOptions.classList.add('hidden');
+  setStatus('已选择屏幕共享模式', 'idle');
+});
+
+tabCamera.addEventListener('click', function() {
+  if (pc) return;
+  mode = 'camera';
+  tabCamera.classList.add('active');
+  tabScreen.classList.remove('active');
+  screenOptions.classList.add('hidden');
+  cameraOptions.classList.remove('hidden');
+  setStatus('已选择摄像头模式', 'idle');
+});
+
+btnFlipCam.addEventListener('click', function() {
+  if (pc) return;
+  facingMode = facingMode === 'user' ? 'environment' : 'user';
+  setStatus('已切换到' + (facingMode === 'user' ? '前置' : '后置') + '摄像头，点击开始推流', 'idle');
+});
+
+btnLandscape.addEventListener('click', function() {
+  if (pc) return;
+  camOrientation = 'landscape';
+  btnLandscape.classList.add('active');
+  btnPortrait.classList.remove('active');
+  setStatus('已切换为横屏模式，点击开始推流', 'idle');
+});
+btnPortrait.addEventListener('click', function() {
+  if (pc) return;
+  camOrientation = 'portrait';
+  btnPortrait.classList.add('active');
+  btnLandscape.classList.remove('active');
+  setStatus('已切换为竖屏模式，点击开始推流', 'idle');
+});
+
+function setStatus(msg, type) {
+  statusEl.textContent = msg;
+  statusEl.className = type === 'live' ? 'status-live' : type === 'error' ? 'status-error' : 'status-idle';
+}
+
+function getStreamName() {
+  return streamNameInput.value.trim() || 'livestream';
+}
+
+async function kickExistingStream(name) {
+  try {
+    var resp = await fetch('/api/v1/streams', { method: 'GET' });
+    if (!resp.ok) return;
+    var data = await resp.json();
+    if (!data.streams) return;
+    for (var i = 0; i < data.streams.length; i++) {
+      var s = data.streams[i];
+      if (s.name === name && s.publish && s.publish.active) {
+        await fetch('/api/v1/clients/' + s.publish.cid + '?method=DELETE', { method: 'DELETE' });
+        await new Promise(function(r) { setTimeout(r, 500); });
+      }
+    }
+  } catch (e) { console.warn('Kick check failed:', e); }
+}
+
+async function startPush() {
+  var sname = getStreamName();
+  try {
+    streamNameInput.disabled = true;
+    setStatus('正在检查并清理已有推流...', 'idle');
+    await kickExistingStream(sname);
+
+    if (mode === 'screen') {
+      if (!hasDisplayMedia) throw new Error('当前浏览器不支持屏幕共享，请使用 Chrome/Edge/Firefox 最新版');
+      var wantAudio = chkAudio.checked;
+      setStatus('正在获取桌面画面' + (wantAudio ? '和系统音频' : '') + '...', 'idle');
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: wantAudio });
+    } else {
+      setStatus('正在打开' + (facingMode === 'user' ? '前置' : '后置') + '摄像头...', 'idle');
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: Object.assign({ facingMode: facingMode }, camOrientation === 'portrait' ? { width: { ideal: 720 }, height: { ideal: 1280 } } : { width: { ideal: 1280 }, height: { ideal: 720 } }),
+        audio: true
+      });
+    }
+
+    if (!stream || !stream.getVideoTracks().length) {
+      if (stream) stream.getTracks().forEach(function(t) { t.stop(); });
+      throw new Error('未获取到视频轨道，请重试');
+    }
+
+    var hasAudio = stream.getAudioTracks().length > 0;
+    video.srcObject = stream;
+
+    setStatus('正在建立 WebRTC 连接...', 'idle');
+    pc = new RTCPeerConnection({ iceServers: [], bundlePolicy: 'max-bundle', rtcpMuxPolicy: 'require' });
+    stream.getTracks().forEach(function(t) { pc.addTrack(t, stream); });
+    stream.getVideoTracks()[0].onended = function() { stopPush(); };
+
+    var offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await new Promise(function(resolve) {
+      if (pc.iceGatheringState === 'complete') { resolve(); return; }
+      var check = function() { if (pc.iceGatheringState === 'complete') resolve(); };
+      pc.addEventListener('icegatheringstatechange', check);
+      setTimeout(resolve, 3000);
+    });
+
+    var whipUrl = window.location.protocol + '//' + window.location.host + '/rtc/v1/whip/?app=live&stream=' + encodeURIComponent(sname);
+    var resp = await fetch(whipUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/sdp' },
+      body: pc.localDescription.sdp
+    });
+    if (!resp.ok) throw new Error('WHIP 请求失败: HTTP ' + resp.status);
+    var answerSdp = await resp.text();
+    if (!answerSdp || answerSdp.length < 10) throw new Error('SRS 返回了空的 SDP Answer');
+    await pc.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp: answerSdp }));
+
+    var modeLabel = mode === 'screen' ? '桌面' : (facingMode === 'user' ? '前置摄像头' : '后置摄像头');
+    pc.onconnectionstatechange = function() {
+      if (pc.connectionState === 'connected') {
+        setStatus('🔴 直播中 · ' + modeLabel + (hasAudio ? '+音频' : '(仅视频)') + ' → ' + sname, 'live');
+        playCodeBox.style.display = 'block';
+        playCodeBox.innerHTML = '播放码: <strong>' + sname + '</strong> · 观众访问 <a href="/play.html?code=' + encodeURIComponent(sname) + '" target="_blank">播放页面</a> 输入此播放码观看';
+      } else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
+        setStatus('连接断开: ' + pc.connectionState, 'error');
+      }
+    };
+    btnStart.disabled = true;
+    btnStop.disabled = false;
+    tabScreen.disabled = true;
+    tabCamera.disabled = true;
+  } catch (e) {
+    console.error('Push error:', e);
+    setStatus('推流失败: ' + e.message, 'error');
+    cleanup();
+    btnStart.disabled = false;
+    btnStop.disabled = true;
+    tabScreen.disabled = !hasDisplayMedia;
+    tabCamera.disabled = false;
+    streamNameInput.disabled = false;
+  }
+}
+
+function stopPush() {
+  cleanup();
+  setStatus('已停止推流', 'idle');
+  btnStart.disabled = false;
+  btnStop.disabled = true;
+  tabScreen.disabled = !hasDisplayMedia;
+  tabCamera.disabled = false;
+  streamNameInput.disabled = false;
+  playCodeBox.style.display = 'none';
+}
+
+function cleanup() {
+  if (pc) { try { pc.close(); } catch(e){} pc = null; }
+  if (stream) { stream.getTracks().forEach(function(t) { t.stop(); }); stream = null; }
+  video.srcObject = null;
+}
+
+
+btnStop.addEventListener('click', stopPush);
+
+// Double-click preview to toggle fullscreen
+document.getElementById('preview').addEventListener('dblclick', function() {
+    var el = document.getElementById('preview');
+    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+        if (el.requestFullscreen) el.requestFullscreen();
+        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    } else {
+        if (document.exitFullscreen) document.exitFullscreen();
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    }
+});
+
+</script>
+<div id="pwdModal" class="pwd-modal-overlay">
+  <div class="pwd-modal">
+    <h3>🔒 推流验证</h3>
+    <input type="password" id="pwdInput" placeholder="请输入推流密码" autocomplete="off">
+    <div id="pwdError" class="pwd-error">密码错误，请重试</div>
+    <div class="pwd-btns">
+      <button class="pwd-cancel" id="pwdCancel">取消</button>
+      <button class="pwd-confirm" id="pwdConfirm">确认</button>
+    </div>
+  </div>
+</div>
+
+
+
+<script>
+var PUSH_PASSWORD = '123.4560';
+var pwdModal = document.getElementById('pwdModal');
+var pwdInput = document.getElementById('pwdInput');
+var pwdError = document.getElementById('pwdError');
+var pwdConfirm = document.getElementById('pwdConfirm');
+var pwdCancel = document.getElementById('pwdCancel');
+
+function showPwdModal() {
+  pwdInput.value = '';
+  pwdError.style.display = 'none';
+  pwdModal.classList.add('show');
+  setTimeout(function() { pwdInput.focus(); }, 100);
+}
+
+function hidePwdModal() {
+  pwdModal.classList.remove('show');
+}
+
+function verifyAndPush() {
+  if (pwdInput.value === PUSH_PASSWORD) {
+    hidePwdModal();
+    startPush();
+  } else {
+    pwdError.style.display = 'block';
+    pwdInput.value = '';
+    pwdInput.focus();
+  }
+}
+
+btnStart.addEventListener('click', showPwdModal);
+pwdConfirm.addEventListener('click', verifyAndPush);
+pwdCancel.addEventListener('click', hidePwdModal);
+pwdInput.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') verifyAndPush();
+  if (e.key === 'Escape') hidePwdModal();
+});
+</script>
+</body>
+</html>

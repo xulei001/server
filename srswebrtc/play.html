@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>直播播放</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, sans-serif; background: #1a1a2e; color: #eee; display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 20px; touch-action: none; }
+h1 { margin: 20px 0; font-size: 1.5rem; }
+#player { width: 100%; max-width: 960px; aspect-ratio: 16/9; background: #000; border-radius: 8px; overflow: hidden; position: relative; touch-action: none; }
+video { width: 100%; height: 100%; object-fit: contain; transform-origin: center center; touch-action: none; }
+#overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 2; }
+#overlay span { font-size: 1.2rem; color: #888; }
+.controls { margin-top: 20px; display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+button { padding: 10px 22px; border: none; border-radius: 6px; font-size: 0.95rem; cursor: pointer; transition: all 0.2s; }
+#btnPlay { background: #2196f3; color: #fff; }
+#btnPlay:hover { background: #1e88e5; }
+#btnStop { background: #f44336; color: #fff; }
+#btnStop:hover { background: #e53935; }
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+.toolbar { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center; }
+.toolbar button { padding: 8px 14px; font-size: 0.85rem; background: #2a2a4a; color: #ccc; }
+.toolbar button:hover { background: #3a3a5a; color: #fff; }
+.code-input { margin-top: 16px; display: flex; align-items: center; gap: 8px; font-size: 0.95rem; }
+.code-input label { white-space: nowrap; }
+.code-input input { padding: 8px 14px; border-radius: 6px; border: 1px solid #3a3a5a; background: #16213e; color: #eee; font-size: 0.95rem; width: 200px; }
+.code-input input:focus { outline: none; border-color: #2196f3; }
+#status { margin-top: 16px; padding: 10px 20px; border-radius: 6px; font-size: 0.95rem; background: #16213e; word-break: break-all; max-width: 960px; text-align: center; }
+.status-idle { color: #aaa; }
+.status-live { color: #4caf50; font-weight: bold; }
+.status-error { color: #f44336; }
+.stats { margin-top: 8px; font-size: 0.8rem; color: #666; }
+#player:-webkit-full-screen { width: 100vw; height: 100vh; max-width: none; border-radius: 0; }
+#player:fullscreen { width: 100vw; height: 100vh; max-width: none; border-radius: 0; }
+#player:-webkit-full-screen video, #player:fullscreen video { width: 100%; height: 100%; }
+.fs-controls { position: absolute; bottom: 10px; right: 10px; z-index: 10; display: none; }
+#player:-webkit-full-screen .fs-controls, #player:fullscreen .fs-controls { display: flex; gap: 6px; }
+.fs-controls button { padding: 6px 12px; font-size: 0.8rem; background: rgba(0,0,0,0.7); color: #fff; border-radius: 4px; }
+</style>
+</head>
+<body>
+<h1>📺 直播播放</h1>
+<div class="code-input">
+  <label for="playCode">播放码：</label>
+  <input type="text" id="playCode" value="livestream" placeholder="输入播放码" maxlength="64">
+</div>
+<div id="player">
+  <video id="remoteVideo" autoplay playsinline></video>
+  <div id="overlay"><span>等待播放...</span></div>
+  <div class="fs-controls">
+    <button onclick="(document.exitFullscreen||document.webkitExitFullscreen).call(document)">退出全屏</button>
+  </div>
+</div>
+<div class="controls">
+  <button id="btnPlay">开始播放</button>
+  <button id="btnStop" disabled>停止播放</button>
+</div>
+<div class="toolbar">
+  <button id="btnFullscreen" title="全屏">⛶ 全屏</button>
+  <button id="btnRotate" title="旋转画面">↻ 旋转</button>
+  <button id="btnResetZoom" title="重置缩放">⟲ 重置</button>
+</div>
+<div id="status" class="status-idle">就绪 · 输入播放码后点击「开始播放」</div>
+<div class="stats" id="stats"></div>
+
+<script>
+var video = document.getElementById('remoteVideo');
+var playerEl = document.getElementById('player');
+var btnPlay = document.getElementById('btnPlay');
+var btnStop = document.getElementById('btnStop');
+var statusEl = document.getElementById('status');
+var overlay = document.getElementById('overlay');
+var statsEl = document.getElementById('stats');
+var btnFullscreen = document.getElementById('btnFullscreen');
+var btnRotate = document.getElementById('btnRotate');
+var btnResetZoom = document.getElementById('btnResetZoom');
+var playCodeInput = document.getElementById('playCode');
+
+// Auto-fill from URL parameter ?code=xxx
+var urlParams = new URLSearchParams(window.location.search);
+var codeParam = urlParams.get('code');
+if (codeParam) {
+  playCodeInput.value = codeParam;
+}
+
+var pc = null, statsTimer = null, rotation = 0;
+var scale = 1, panX = 0, panY = 0;
+var isDragging = false, startX = 0, startY = 0, startPanX = 0, startPanY = 0;
+var lastPinchDist = 0, lastPinchScale = 1;
+var wasPinching = false;
+var lastTapTime = 0;
+
+function getStreamName() {
+  return playCodeInput.value.trim() || 'livestream';
+}
+
+function applyTransform() {
+  var isRotated = (rotation % 180) !== 0;
+  var w = '100%', h = '100%';
+  if (isRotated) {
+    var cw = playerEl.clientWidth;
+    var ch = playerEl.clientHeight;
+    var fitScale = Math.min(cw / ch, ch / cw);
+    w = (100 * fitScale) + '%';
+    h = (100 * fitScale) + '%';
+  }
+  video.style.width = w;
+  video.style.height = h;
+  video.style.transform = 'translate(' + panX + 'px,' + panY + 'px) scale(' + scale + ') rotate(' + rotation + 'deg)';
+}
+
+function resetZoom() {
+  rotation = 0;
+  scale = 1; panX = 0; panY = 0;
+  applyTransform();
+}
+
+playerEl.addEventListener('wheel', function(e) {
+  e.preventDefault();
+  var delta = e.deltaY > 0 ? 0.9 : 1.1;
+  scale = Math.min(Math.max(scale * delta, 0.5), 10);
+  applyTransform();
+}, { passive: false });
+
+playerEl.addEventListener('mousedown', function(e) {
+  if (scale <= 1) return;
+  isDragging = true;
+  startX = e.clientX; startY = e.clientY;
+  startPanX = panX; startPanY = panY;
+  playerEl.style.cursor = 'grabbing';
+});
+window.addEventListener('mousemove', function(e) {
+  if (!isDragging) return;
+  panX = startPanX + (e.clientX - startX);
+  panY = startPanY + (e.clientY - startY);
+  applyTransform();
+});
+window.addEventListener('mouseup', function() {
+  isDragging = false;
+  playerEl.style.cursor = '';
+});
+
+playerEl.addEventListener('touchstart', function(e) {
+  if (e.touches.length === 2) {
+    wasPinching = true;
+    var dx = e.touches[0].clientX - e.touches[1].clientX;
+    var dy = e.touches[0].clientY - e.touches[1].clientY;
+    lastPinchDist = Math.sqrt(dx*dx + dy*dy);
+    lastPinchScale = scale;
+    isDragging = false;
+  } else if (e.touches.length === 1) {
+    wasPinching = false;
+    if (scale > 1) {
+      isDragging = true;
+      startX = e.touches[0].clientX; startY = e.touches[0].clientY;
+      startPanX = panX; startPanY = panY;
+    }
+  }
+}, { passive: false });
+
+playerEl.addEventListener('touchmove', function(e) {
+  e.preventDefault();
+  if (e.touches.length === 2) {
+    wasPinching = true;
+    var dx = e.touches[0].clientX - e.touches[1].clientX;
+    var dy = e.touches[0].clientY - e.touches[1].clientY;
+    var dist = Math.sqrt(dx*dx + dy*dy);
+    if (lastPinchDist > 0) {
+      scale = Math.min(Math.max(lastPinchScale * (dist / lastPinchDist), 0.5), 10);
+      applyTransform();
+    }
+  } else if (e.touches.length === 1 && isDragging && !wasPinching) {
+    panX = startPanX + (e.touches[0].clientX - startX);
+    panY = startPanY + (e.touches[0].clientY - startY);
+    applyTransform();
+  }
+}, { passive: false });
+
+playerEl.addEventListener('touchend', function(e) {
+  if (wasPinching) {
+    wasPinching = false;
+    lastPinchDist = 0;
+    isDragging = false;
+    return;
+  }
+  isDragging = false;
+  lastPinchDist = 0;
+  if (e.changedTouches.length === 1) {
+    var now = Date.now();
+    if (now - lastTapTime < 300) {
+      lastTapTime = 0;
+      resetZoom();
+    } else {
+      lastTapTime = now;
+    }
+  }
+});
+
+function setStatus(msg, type) {
+  statusEl.textContent = msg;
+  statusEl.className = type === 'live' ? 'status-live' : type === 'error' ? 'status-error' : 'status-idle';
+}
+
+btnFullscreen.addEventListener('click', function() {
+  if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+    (playerEl.requestFullscreen || playerEl.webkitRequestFullscreen).call(playerEl);
+  } else {
+    (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  }
+});
+btnRotate.addEventListener('click', function() {
+  rotation = (rotation + 90) % 360;
+  applyTransform();
+});
+btnResetZoom.addEventListener('click', resetZoom);
+
+async function tryWhep(kinds, sname) {
+  var conn = new RTCPeerConnection({ iceServers: [], bundlePolicy: 'max-bundle', rtcpMuxPolicy: 'require' });
+  kinds.forEach(function(k) { conn.addTransceiver(k, { direction: 'recvonly' }); });
+  conn.ontrack = function(e) {
+    if (e.streams && e.streams[0]) {
+      video.srcObject = e.streams[0];
+      overlay.style.display = 'none';
+      video.muted = false; video.volume = 1.0;
+      video.play().catch(function(){});
+    }
+  };
+  var offer = await conn.createOffer();
+  await conn.setLocalDescription(offer);
+  await new Promise(function(r) {
+    if (conn.iceGatheringState === 'complete') { r(); return; }
+    var c = function() { if (conn.iceGatheringState === 'complete') r(); };
+    conn.addEventListener('icegatheringstatechange', c);
+    setTimeout(r, 3000);
+  });
+  var url = window.location.protocol + '//' + window.location.host + '/rtc/v1/whep/?app=live&stream=' + encodeURIComponent(sname);
+  var resp = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/sdp' }, body: conn.localDescription.sdp });
+  if (!resp.ok) { conn.close(); throw new Error('HTTP ' + resp.status); }
+  var sdp = await resp.text();
+  if (!sdp || sdp.length < 10) { conn.close(); throw new Error('Empty answer'); }
+  var om = (conn.localDescription.sdp.match(/^m=/gm) || []).length;
+  var am = (sdp.match(/^m=/gm) || []).length;
+  if (om !== am) { conn.close(); throw new Error('m-line mismatch'); }
+  await conn.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp: sdp }));
+  return conn;
+}
+
+async function startPlay() {
+  var sname = getStreamName();
+  try {
+    playCodeInput.disabled = true;
+    setStatus('正在连接 ' + sname + '...', 'idle');
+    overlay.querySelector('span').textContent = '连接中...';
+    var attempts = [['video','audio'], ['video']];
+    var ok = false, lastErr = null;
+    for (var i = 0; i < attempts.length; i++) {
+      try { pc = await tryWhep(attempts[i], sname); ok = true; break; }
+      catch (e) { lastErr = e; if (pc) { try{pc.close()}catch(x){} pc=null; } video.srcObject=null; }
+    }
+    if (!ok) throw lastErr || new Error('连接失败');
+    pc.onconnectionstatechange = function() {
+      if (pc.connectionState === 'connected') { setStatus('🟢 直播中 · ' + sname, 'live'); startStats(); video.muted=false; video.volume=1.0; video.play().catch(function(){}); }
+      else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') { setStatus('连接断开', 'error'); stopStats(); }
+    };
+    pc.oniceconnectionstatechange = function() { if (pc.iceConnectionState==='connected'||pc.iceConnectionState==='completed') overlay.style.display='none'; };
+    btnPlay.disabled = true; btnStop.disabled = false;
+  } catch (e) {
+    setStatus('播放失败: ' + e.message, 'error'); cleanup();
+    btnPlay.disabled = false; btnStop.disabled = true;
+    playCodeInput.disabled = false;
+  }
+}
+
+function startStats() {
+  statsTimer = setInterval(async function() {
+    if (!pc || pc.connectionState !== 'connected') return;
+    try {
+      var s = await pc.getStats(); var info = [];
+      s.forEach(function(r) {
+        if (r.type==='inbound-rtp'&&r.kind==='video') info.push(r.frameWidth+'x'+r.frameHeight+' @ '+Math.round(r.framesPerSecond||0)+'fps');
+        if (r.type==='inbound-rtp'&&r.kind==='audio') info.push('音频');
+      });
+      statsEl.textContent = info.join(' | ');
+    } catch(e){}
+  }, 2000);
+}
+function stopStats() { if (statsTimer) { clearInterval(statsTimer); statsTimer=null; } statsEl.textContent=''; }
+function stopPlay() { cleanup(); setStatus('已停止', 'idle'); overlay.style.display='flex'; overlay.querySelector('span').textContent='等待播放...'; btnPlay.disabled=false; btnStop.disabled=true; playCodeInput.disabled=false; resetZoom(); }
+function cleanup() { stopStats(); if (pc) { try{pc.close()}catch(e){} pc=null; } video.srcObject=null; }
+
+btnPlay.addEventListener('click', startPlay);
+btnStop.addEventListener('click', stopPlay);
+
+window.addEventListener('resize', applyTransform);
+document.addEventListener('fullscreenchange', applyTransform);
+document.addEventListener('webkitfullscreenchange', applyTransform);
+</script>
+</body>
+</html>
