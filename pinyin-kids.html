@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>拼音拼读小课堂</title>
+<style>
+  :root{
+    --ink:#3b2a1e;
+    --red:#f0603c;
+    --blue:#2f7fe0;
+    --yellow:#ffcc4d;
+    --green:#4cc38a;
+    --card:#fffdf8;
+    --shadow:0 10px 0 rgba(0,0,0,.06), 0 18px 40px rgba(120,90,50,.14);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0;}
+  body{
+    min-height:100vh;
+    font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(circle at 12% 8%, #ffe9b8 0%, transparent 42%),
+      radial-gradient(circle at 88% 12%, #d6ecff 0%, transparent 45%),
+      radial-gradient(circle at 50% 100%, #ffe3ec 0%, transparent 55%),
+      #fff8ee;
+    padding:0 14px 40px;
+  }
+  .app{max-width:880px; margin:0 auto;}
+
+  /* ---------- 顶部 ---------- */
+  header.top{
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    padding:18px 4px 12px;
+  }
+  .brand{display:flex; align-items:center; gap:10px;}
+  .brand .logo{
+    width:46px; height:46px; border-radius:16px; flex:0 0 auto;
+    background:linear-gradient(140deg,#ffd166,#ff9f5a);
+    display:flex; align-items:center; justify-content:center;
+    font-size:24px; box-shadow:0 6px 0 #e8a13c;
+  }
+  .brand .t1{font-size:21px; font-weight:900; letter-spacing:.5px; line-height:1.1;}
+  .brand .t2{font-size:12px; color:#9a8574; font-weight:500; margin-top:2px;}
+  .stars{
+    display:flex; align-items:center; gap:6px;
+    background:#fff; border:2px solid #ffe1a8; border-radius:999px;
+    padding:7px 14px; font-weight:900; font-size:16px; color:#e8890c;
+    box-shadow:0 4px 0 #f7e2c0; flex:0 0 auto;
+  }
+
+  /* ---------- 页签 ---------- */
+  nav.tabs{
+    position:sticky; top:0; z-index:30;
+    display:flex; gap:8px; padding:8px 0 12px;
+    background:linear-gradient(to bottom, #fff8ee 62%, rgba(255,248,238,0));
+  }
+  nav.tabs button{
+    flex:1; cursor:pointer;
+    border:2px solid #f0e2cd; background:#fff; color:#9a8574;
+    font-family:inherit; font-size:15px; font-weight:700;
+    padding:11px 8px; border-radius:16px; transition:.16s;
+  }
+  nav.tabs button .e{margin-right:4px;}
+  nav.tabs button.on{
+    background:#fff4dd; border-color:#ffc861; color:#c9700a;
+    box-shadow:0 4px 0 #f2d59c;
+  }
+
+  /* ---------- 卡片 ---------- */
+  .card{
+    position:relative;
+    background:var(--card);
+    border:4px solid #ffe3ae;
+    border-radius:36px;
+    padding:22px 20px 26px;
+    box-shadow:var(--shadow);
+    text-align:center;
+    overflow:hidden;
+  }
+  .card::before{
+    content:""; position:absolute; inset:0;
+    background:
+      radial-gradient(circle at 8% 18%, #fff2cf 0 60px, transparent 61px),
+      radial-gradient(circle at 94% 88%, #e5f3ff 0 80px, transparent 81px);
+    pointer-events:none;
+  }
+  .cardplate{position:relative; z-index:1;}
+  .counter{
+    display:inline-flex; align-items:center; gap:6px;
+    font-size:13px; font-weight:700; color:#a08a76;
+    background:#f7f1e6; border-radius:999px; padding:5px 14px;
+  }
+  .counter b{color:#e8890c; font-size:15px;}
+
+  .pinyin{
+    margin:14px 0 2px;
+    font-family:"Arial","Helvetica Neue",Arial,sans-serif;
+    font-weight:700;
+    font-size:clamp(52px, 15vw, 108px);
+    letter-spacing:.04em;
+    line-height:1.05;
+    cursor:pointer;
+    user-select:none;
+    transition:transform .15s;
+  }
+  .pinyin:active{transform:scale(.96);}
+  .pinyin .ini{color:var(--red);}
+  .pinyin .fin{color:var(--blue);}
+  .pinyin.dim .ini,.pinyin.dim .fin{opacity:.28;}
+
+  .tonetip{
+    display:inline-block; margin:2px auto 0;
+    font-size:14px; font-weight:700; color:#8a6e56;
+    background:#fff6e2; border:2px dashed #ffd88a; border-radius:999px;
+    padding:5px 14px;
+  }
+
+  .hanzi{
+    margin:6px 0 0;
+    font-family:"KaiTi","STKaiti","Kaiti SC","楷体",serif;
+    font-size:clamp(104px, 32vw, 210px);
+    line-height:1.12;
+    font-weight:400;
+    color:#2f2114;
+    text-shadow:0 6px 0 rgba(255,214,150,.55);
+    cursor:pointer;
+    user-select:none;
+  }
+
+  .word{
+    margin-top:6px; font-size:17px; font-weight:700; color:#5c4633;
+    display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap;
+  }
+  .word .wpy{
+    font-family:"Arial",sans-serif; font-weight:700; color:#8b6f56;
+    background:#f4ede2; border-radius:8px; padding:2px 8px; font-size:14px;
+    letter-spacing:.03em;
+  }
+  .word .em{font-size:26px;}
+
+  /* ---------- 拼读三步 ---------- */
+  .steps{
+    display:flex; align-items:stretch; justify-content:center; gap:8px;
+    margin:22px auto 0; flex-wrap:nowrap;
+  }
+  .step{
+    flex:1 1 0; min-width:0;
+    background:#fff; border:3px solid #efe4d4; border-radius:18px;
+    padding:10px 6px 9px;
+    display:flex; flex-direction:column; align-items:center; gap:2px;
+    transition:.18s; box-shadow:0 4px 0 #f0e7d8;
+  }
+  .step .lab{font-size:11px; font-weight:700; color:#a08a76; letter-spacing:.06em;}
+  .step .val{
+    font-family:"Arial",sans-serif; font-size:clamp(22px,6.4vw,34px);
+    font-weight:700; line-height:1.1; color:#3b2a1e;
+  }
+  .step .say{font-size:10px; color:#b8a794;}
+  .step.on{
+    border-color:#ffb64d; background:#fff7e6;
+    box-shadow:0 4px 0 #f0cf92; transform:translateY(-3px);
+  }
+  .step.on .val{color:#e8890c;}
+  .step.done{border-color:#bfe6cf; background:#f2fbf6;}
+  .plus{
+    align-self:center; font-size:20px; font-weight:900; color:#cbb9a4; flex:0 0 auto;
+  }
+
+  /* ---------- 按钮 ---------- */
+  .actions{
+    display:grid; grid-template-columns:1fr 1fr; gap:10px;
+    margin-top:22px;
+  }
+  .actions .row2{grid-column:span 2; display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;}
+  button.big{
+    font-family:inherit; cursor:pointer; border:0;
+    display:flex; align-items:center; justify-content:center; gap:8px;
+    font-size:17px; font-weight:900; color:#fff;
+    padding:16px 10px; border-radius:20px;
+    transition:transform .1s, filter .15s;
+  }
+  button.big:active{transform:translateY(3px); filter:brightness(.96);}
+  button.big .ico{font-size:20px;}
+  .b-spell{background:linear-gradient(180deg,#ffb347,#f2912a); box-shadow:0 6px 0 #d97a12;}
+  .b-listen{background:linear-gradient(180deg,#5fb8f5,#2f8fe0); box-shadow:0 6px 0 #1f6cb3;}
+  .b-star{background:linear-gradient(180deg,#66d3a0,#37b57f); box-shadow:0 6px 0 #23915f;}
+  .b-nav{
+    background:#fff; color:#7d6650; border:3px solid #eee2d0; box-shadow:0 5px 0 #efe6d6;
+    font-size:15px; padding:13px 8px; border-radius:18px; font-weight:800; font-family:inherit; cursor:pointer;
+  }
+  .b-nav:active{transform:translateY(3px); box-shadow:0 2px 0 #efe6d6;}
+
+  .tip{
+    margin:16px auto 0; max-width:640px; text-align:center;
+    font-size:13px; color:#9a8574; line-height:1.7;
+  }
+  .tip b{color:#e8890c;}
+
+  /* ---------- 声母韵母表 ---------- */
+  .tableview{display:none;}
+  .tableview.on{display:block;}
+  .cardview{display:none;}
+  .cardview.on{display:block;}
+
+  .panel{
+    background:var(--card); border:4px solid #ffe3ae; border-radius:30px;
+    padding:18px 16px 22px; box-shadow:var(--shadow); margin-bottom:14px;
+  }
+  .panel h2{
+    margin:2px 0 4px; font-size:17px; font-weight:900; color:#7a5c3c;
+    display:flex; align-items:center; gap:8px;
+  }
+  .panel h2 span.pill{
+    font-size:11px; font-weight:700; color:#c9700a; background:#ffeec9;
+    border-radius:999px; padding:3px 9px;
+  }
+  .panel p.hint{margin:0 0 12px; font-size:12px; color:#a4907c;}
+  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(66px,1fr)); gap:8px;}
+  .cellbtn{
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:9px 4px 7px; border-radius:14px; cursor:pointer;
+    background:#fff; border:2px solid #f0e6d6; box-shadow:0 3px 0 #f1e8da;
+    transition:.14s;
+  }
+  .cellbtn:active{transform:translateY(2px); box-shadow:none;}
+  .cellbtn .p{
+    font-family:"Arial",sans-serif; font-weight:700; font-size:19px; color:var(--red); line-height:1.15;
+  }
+  .cellbtn .h{font-size:10px; color:#b6a48f; margin-top:2px;}
+  .grid.finals .cellbtn .p{color:var(--blue);}
+
+  /* ---------- 撒花 ---------- */
+  .fw{position:fixed; left:0; top:0; width:0; height:0; pointer-events:none; z-index:80;}
+  .fw i{
+    position:absolute; font-style:normal; font-size:26px;
+    animation:fly 1.05s ease-out forwards;
+  }
+  @keyframes fly{
+    0%{transform:translate(0,0) scale(.5) rotate(0); opacity:0;}
+    18%{opacity:1;}
+    100%{transform:translate(var(--dx), var(--dy)) scale(1.15) rotate(var(--rot)); opacity:0;}
+  }
+
+  @media (max-width:420px){
+    .step .say{display:none;}
+    .counter{font-size:12px;}
+    .panel{padding:16px 12px 18px;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="top">
+    <div class="brand">
+      <div class="logo">🔤</div>
+      <div>
+        <div class="t1">拼音拼读小课堂</div>
+        <div class="t2">学前班 · 看图认字 · 一声一拼</div>
+      </div>
+    </div>
+    <div class="stars"><span>⭐</span><span id="starNum">0</span></div>
+  </header>
+
+  <nav class="tabs">
+    <button id="tabCard" class="on"><span class="e">📖</span><span>拼读卡片</span></button>
+    <button id="tabTable"><span class="e">🔠</span><span>声母·韵母</span></button>
+  </nav>
+
+  <!-- ===== 视图：拼读卡片 ===== -->
+  <main class="cardview on" id="viewCard">
+    <div class="card">
+      <div class="cardplate">
+        <div class="counter">第 <b id="pos">1</b> / <span id="total">30</span> 张</div>
+
+        <div class="pinyin" id="pinyin" title="点一下听读音">
+          <span class="ini" id="pyIni">b</span><span class="fin" id="pyFin">à</span>
+        </div>
+
+        <div class="tonetip" id="toneTip">第四声 · 声音快快往下 ↘</div>
+
+        <div class="hanzi" id="hanzi" title="点一下听读音">爸</div>
+
+        <div class="word">
+          <span class="em" id="wordEm">👨</span>
+          <span class="wt" id="wordTxt">爸爸</span>
+          <span class="wpy" id="wordPy">bà ba</span>
+        </div>
+      </div>
+
+      <div class="steps" id="steps">
+        <div class="step" data-k="i">
+          <span class="lab">声母</span>
+          <span class="val" id="s1">b</span>
+          <span class="say" id="s1s">读“玻”</span>
+        </div>
+        <div class="plus">+</div>
+        <div class="step" data-k="f">
+          <span class="lab">韵母</span>
+          <span class="val" id="s2">à</span>
+          <span class="say" id="s2s">读“啊”</span>
+        </div>
+        <div class="plus">=</div>
+        <div class="step" data-k="s">
+          <span class="lab">拼一拼</span>
+          <span class="val" id="s3">bà</span>
+          <span class="say">连着读</span>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="big b-spell" id="btnSpell"><span class="ico">🐣</span><span>慢慢拼</span></button>
+        <button class="big b-listen" id="btnListen"><span class="ico">🔊</span><span>听一听</span></button>
+        <div class="row2">
+          <button class="b-nav" id="btnPrev">← 上一个</button>
+          <button class="big b-star" id="btnStar" style="padding:12px 6px; font-size:15px;"><span class="ico">⭐</span><span>我读对啦</span></button>
+          <button class="b-nav" id="btnNext">下一个 →</button>
+        </div>
+      </div>
+    </div>
+
+    <p class="tip">
+      小口诀：<b>前音轻短，后音重，两音相连猛一碰</b><br>
+      点拼音或汉字都能听声音 · 电脑上按 <b>空格</b> 听一听，按 <b>→</b> 换下一张
+    </p>
+  </main>
+
+  <!-- ===== 视图：声母·韵母表 ===== -->
+  <main class="tableview" id="viewTable">
+    <div class="panel">
+      <h2>声母 23 个 <span class="pill">点一点，听读音</span></h2>
+      <p class="hint">声母要读得又轻又短，“玻、坡、摸、佛”就是它们的名字。</p>
+      <div class="grid" id="gridInit"></div>
+    </div>
+    <div class="panel">
+      <h2>韵母 24 个 <span class="pill">点一点，听读音</span></h2>
+      <p class="hint">韵母要读得响亮、拉长一点，声调就藏在韵母的头上。</p>
+      <div class="grid finals" id="gridFinal"></div>
+    </div>
+    <div class="panel">
+      <h2>四声歌 <span class="pill">跟着比手势</span></h2>
+      <p class="hint">一声平，二声扬，三声拐弯，四声降。读的时候小手跟着画一画。</p>
+      <div class="grid" id="gridTone"></div>
+    </div>
+  </main>
+
+</div>
+<div class="fw" id="fw"></div>
+
+<script>
+/* =========================================================
+   字卡数据
+   c 汉字 / i 声母 / f 带调韵母 / t 声调 / is 声母呼读音 / fs 韵母读音字
+   ========================================================= */
+const CARDS = [
+  {c:'爸', i:'b',  f:'à',   t:4, is:'玻', fs:'啊', w:'爸爸', wp:'bà ba',   e:'👨'},
+  {c:'八', i:'b',  f:'ā',   t:1, is:'玻', fs:'啊', w:'八个', wp:'bā ge',   e:'8️⃣'},
+  {c:'妈', i:'m',  f:'ā',   t:1, is:'摸', fs:'啊', w:'妈妈', wp:'mā ma',   e:'👩'},
+  {c:'米', i:'m',  f:'ǐ',   t:3, is:'摸', fs:'衣', w:'大米', wp:'dà mǐ',   e:'🍚'},
+  {c:'猫', i:'m',  f:'āo',  t:1, is:'摸', fs:'凹', w:'小猫', wp:'xiǎo māo',e:'🐱'},
+  {c:'门', i:'m',  f:'én',  t:2, is:'摸', fs:'恩', w:'开门', wp:'kāi mén', e:'🚪'},
+  {c:'飞', i:'f',  f:'ēi',  t:1, is:'佛', fs:'诶', w:'飞机', wp:'fēi jī',  e:'✈️'},
+  {c:'饭', i:'f',  f:'àn',  t:4, is:'佛', fs:'安', w:'吃饭', wp:'chī fàn', e:'🍚'},
+  {c:'大', i:'d',  f:'à',   t:4, is:'得', fs:'啊', w:'大象', wp:'dà xiàng',e:'🐘'},
+  {c:'灯', i:'d',  f:'ēng', t:1, is:'得', fs:'',   w:'电灯', wp:'diàn dēng', e:'💡'},
+  {c:'兔', i:'t',  f:'ù',   t:4, is:'特', fs:'乌', w:'小兔', wp:'xiǎo tù', e:'🐰'},
+  {c:'天', i:'t',  f:'iān', t:1, is:'特', fs:'烟', w:'蓝天', wp:'lán tiān',e:'🌤️'},
+  {c:'你', i:'n',  f:'ǐ',   t:3, is:'讷', fs:'衣', w:'你好', wp:'nǐ hǎo',  e:'👦'},
+  {c:'牛', i:'n',  f:'iú',  t:2, is:'讷', fs:'优', w:'小牛', wp:'xiǎo niú',e:'🐮'},
+  {c:'六', i:'l',  f:'iù',  t:4, is:'勒', fs:'优', w:'六个', wp:'liù ge',  e:'6️⃣'},
+  {c:'老', i:'l',  f:'ǎo',  t:3, is:'勒', fs:'凹', w:'老师', wp:'lǎo shī', e:'👴'},
+  {c:'狗', i:'g',  f:'ǒu',  t:3, is:'哥', fs:'欧', w:'小狗', wp:'xiǎo gǒu',e:'🐶'},
+  {c:'高', i:'g',  f:'āo',  t:1, is:'哥', fs:'凹', w:'高兴', wp:'gāo xìng',e:'⬆️'},
+  {c:'口', i:'k',  f:'ǒu',  t:3, is:'科', fs:'欧', w:'开口', wp:'kāi kǒu', e:'👄'},
+  {c:'哭', i:'k',  f:'ū',   t:1, is:'科', fs:'乌', w:'哭了', wp:'kū le',   e:'😭'},
+  {c:'花', i:'h',  f:'uā',  t:1, is:'喝', fs:'蛙', w:'花朵', wp:'huā duǒ', e:'🌸'},
+  {c:'火', i:'h',  f:'uǒ',  t:3, is:'喝', fs:'窝', w:'火车', wp:'huǒ chē', e:'🔥'},
+  {c:'鸡', i:'j',  f:'ī',   t:1, is:'基', fs:'衣', w:'小鸡', wp:'xiǎo jī', e:'🐤'},
+  {c:'家', i:'j',  f:'iā',  t:1, is:'基', fs:'呀', w:'回家', wp:'huí jiā', e:'🏠'},
+  {c:'七', i:'q',  f:'ī',   t:1, is:'欺', fs:'衣', w:'七个', wp:'qī ge',   e:'7️⃣'},
+  {c:'小', i:'x',  f:'iǎo', t:3, is:'希', fs:'腰', w:'小狗', wp:'xiǎo gǒu',e:'🐕'},
+  {c:'星', i:'x',  f:'īng', t:1, is:'希', fs:'英', w:'星星', wp:'xīng xing',e:'⭐'},
+  {c:'猪', i:'zh', f:'ū',   t:1, is:'知', fs:'乌', w:'小猪', wp:'xiǎo zhū',e:'🐷'},
+  {c:'桌', i:'zh', f:'uō',  t:1, is:'知', fs:'窝', w:'桌子', wp:'zhuō zi', e:'🪑'},
+  {c:'虫', i:'ch', f:'óng', t:2, is:'吃', fs:'',   w:'虫子', wp:'chóng zi',e:'🐛'},
+  {c:'手', i:'sh', f:'ǒu',  t:3, is:'诗', fs:'欧', w:'小手', wp:'xiǎo shǒu',e:'✋'},
+  {c:'山', i:'sh', f:'ān',  t:1, is:'诗', fs:'安', w:'大山', wp:'dà shān', e:'⛰️'},
+  {c:'水', i:'sh', f:'uǐ',  t:3, is:'诗', fs:'威', w:'喝水', wp:'hē shuǐ', e:'💧'},
+  {c:'肉', i:'r',  f:'òu',  t:4, is:'日', fs:'欧', w:'吃肉', wp:'chī ròu', e:'🍖'},
+  {c:'走', i:'z',  f:'ǒu',  t:3, is:'资', fs:'欧', w:'走路', wp:'zǒu lù',  e:'🚶'},
+  {c:'草', i:'c',  f:'ǎo',  t:3, is:'雌', fs:'凹', w:'小草', wp:'xiǎo cǎo',e:'🌱'},
+  {c:'三', i:'s',  f:'ān',  t:1, is:'思', fs:'安', w:'三个', wp:'sān ge',  e:'3️⃣'},
+  {c:'我', i:'w',  f:'ǒ',   t:3, is:'乌', fs:'哦', w:'我们', wp:'wǒ men',  e:'🙋'},
+  {c:'五', i:'w',  f:'ǔ',   t:3, is:'乌', fs:'乌', w:'五个', wp:'wǔ ge',   e:'5️⃣'}
+];
+
+const TONE_TIP = {
+  1:'第一声 · 又平又长 —',
+  2:'第二声 · 声音往上扬 ↗',
+  3:'第三声 · 先降再拐弯 ∨',
+  4:'第四声 · 快快往下 ↘'
+};
+
+const INITIALS = [
+  {p:'b',h:'玻'},{p:'p',h:'坡'},{p:'m',h:'摸'},{p:'f',h:'佛'},
+  {p:'d',h:'得'},{p:'t',h:'特'},{p:'n',h:'讷'},{p:'l',h:'勒'},
+  {p:'g',h:'哥'},{p:'k',h:'科'},{p:'h',h:'喝'},
+  {p:'j',h:'基'},{p:'q',h:'欺'},{p:'x',h:'希'},
+  {p:'zh',h:'知'},{p:'ch',h:'吃'},{p:'sh',h:'诗'},{p:'r',h:'日'},
+  {p:'z',h:'资'},{p:'c',h:'雌'},{p:'s',h:'思'},
+  {p:'y',h:'衣'},{p:'w',h:'乌'}
+];
+
+const FINALS = [
+  {p:'a',say:'啊'},{p:'o',say:'哦'},{p:'e',say:'鹅'},{p:'i',say:'衣'},{p:'u',say:'乌'},{p:'ü',say:'迂'},
+  {p:'ai',say:'哀'},{p:'ei',say:'诶'},{p:'ui',say:'威'},{p:'ao',say:'凹'},{p:'ou',say:'欧'},{p:'iu',say:'优'},
+  {p:'ie',say:'耶'},{p:'üe',say:'约'},{p:'er',say:'儿'},
+  {p:'an',say:'安'},{p:'en',say:'恩'},{p:'in',say:'因'},{p:'un',say:'温'},{p:'ün',say:'晕'},
+  {p:'ang',say:'昂'},{p:'eng',say:'灯'},{p:'ing',say:'英'},{p:'ong',say:'红'}
+];
+
+const TONES = [
+  {d:'ā',n:'一声 · 平平的',s:'妈妈'},
+  {d:'á',n:'二声 · 往上扬',s:'门'},
+  {d:'ǎ',n:'三声 · 拐个弯',s:'米'},
+  {d:'à',n:'四声 · 往下走',s:'大'}
+];
+
+/* =========================================================
+   语音
+   ========================================================= */
+const TTS = 'speechSynthesis' in window;
+let zhVoice = null;
+
+function pickVoice(){
+  if(!TTS) return null;
+  const vs = speechSynthesis.getVoices() || [];
+  if(!vs.length) return null;
+  const zh = vs.filter(v => /zh|Chinese|中文|普通话/i.test(v.lang + ' ' + v.name));
+  if(!zh.length) return null;
+  const prefer = zh.find(v => /Xiaoxiao|Yaoyao|Huihui|Kangkang|Tingting|Yunxi|female|女/i.test(v.name));
+  return prefer || zh[0];
+}
+if(TTS){
+  zhVoice = pickVoice();
+  speechSynthesis.onvoiceschanged = () => { zhVoice = pickVoice(); };
+}
+
+function say(text, rate){
+  return new Promise(resolve => {
+    if(!TTS || !text){ setTimeout(resolve, 60); return; }
+    try{ speechSynthesis.cancel(); }catch(e){}
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'zh-CN';
+    u.rate = rate || 0.85;
+    u.pitch = 1.15;
+    if(!zhVoice) zhVoice = pickVoice();
+    if(zhVoice) u.voice = zhVoice;
+    let done = false;
+    const fin = () => { if(!done){ done = true; resolve(); } };
+    u.onend = fin;
+    u.onerror = fin;
+    speechSynthesis.speak(u);
+    setTimeout(fin, 5000);
+  });
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+/* =========================================================
+   状态
+   ========================================================= */
+let idx = 0;
+let stars = 0;
+try{ stars = parseInt(localStorage.getItem('py_stars') || '0', 10) || 0; }catch(e){ stars = 0; }
+let busy = false;
+
+const $ = id => document.getElementById(id);
+
+/* =========================================================
+   渲染卡片
+   ========================================================= */
+function render(){
+  const d = CARDS[idx];
+  $('pos').textContent = idx + 1;
+  $('total').textContent = CARDS.length;
+
+  $('pyIni').textContent = d.i;
+  $('pyFin').textContent = d.f;
+  $('toneTip').textContent = TONE_TIP[d.t];
+
+  $('hanzi').textContent = d.c;
+  $('wordEm').textContent = d.e;
+  $('wordTxt').textContent = d.w;
+  $('wordPy').textContent = d.wp;
+
+  $('s1').textContent = d.i;
+  $('s1s').textContent = '读“' + d.is + '”';
+  $('s2').textContent = d.f;
+  $('s2s').textContent = d.fs ? '读“' + d.fs + '”' : '轻轻拖长';
+  $('s3').textContent = d.i + d.f;
+
+  clearHL();
+}
+
+function clearHL(){
+  document.querySelectorAll('.step').forEach(el => el.classList.remove('on','done'));
+}
+function hl(k){
+  document.querySelectorAll('.step').forEach(el => {
+    el.classList.toggle('on', el.dataset.k === k);
+    if(el.dataset.k === k) el.classList.remove('done');
+  });
+}
+function markDoneAll(){
+  document.querySelectorAll('.step').forEach(el => el.classList.add('done'));
+}
+
+/* =========================================================
+   拼读动画
+   ========================================================= */
+async function spell(){
+  if(busy) return;
+  busy = true;
+  const d = CARDS[idx];
+  clearHL();
+
+  // 第一步：声母（呼读音）
+  hl('i');
+  await say(d.is, 0.7);
+  await wait(320);
+
+  // 第二步：韵母
+  hl('f');
+  $('s1').closest('.step').classList.add('done');
+  await say(d.fs || d.c, 0.7);
+  await wait(320);
+
+  // 第三步：合起来
+  clearHL();
+  hl('s');
+  const p = $('pinyin');
+  p.classList.add('dim');
+  await wait(180);
+  p.classList.remove('dim');
+  await say(d.c, 0.6);
+  await wait(200);
+  markDoneAll();
+  clearHL();
+  busy = false;
+}
+
+/* =========================================================
+   交互
+   ========================================================= */
+$('btnSpell').addEventListener('click', spell);
+
+$('btnListen').addEventListener('click', async () => {
+  if(busy) return;
+  busy = true;
+  await say(CARDS[idx].c, 0.7);
+  busy = false;
+});
+
+$('pinyin').addEventListener('click', () => { if(!busy) say(CARDS[idx].c, 0.7); });
+$('hanzi').addEventListener('click', () => { if(!busy) say(CARDS[idx].c, 0.7); });
+
+function go(n){
+  if(busy) return;
+  idx = (n + CARDS.length) % CARDS.length;
+  render();
+  try{ speechSynthesis.cancel(); }catch(e){}
+}
+$('btnNext').addEventListener('click', () => go(idx + 1));
+$('btnPrev').addEventListener('click', () => go(idx - 1));
+
+$('btnStar').addEventListener('click', e => {
+  stars++;
+  $('starNum').textContent = stars;
+  try{ localStorage.setItem('py_stars', String(stars)); }catch(err){}
+  burst(e.clientX, e.clientY);
+  setTimeout(() => go(idx + 1), 620);
+});
+
+document.addEventListener('keydown', e => {
+  if(e.key === 'ArrowRight'){ go(idx + 1); }
+  else if(e.key === 'ArrowLeft'){ go(idx - 1); }
+  else if(e.code === 'Space'){ e.preventDefault(); if(!busy) say(CARDS[idx].c, 0.7); }
+});
+
+/* 撒花 */
+function burst(x, y){
+  const wrap = $('fw');
+  const icons = ['⭐','✨','🎉','🌟','💛','🎈'];
+  for(let k = 0; k < 14; k++){
+    const s = document.createElement('i');
+    s.textContent = icons[Math.floor(Math.random() * icons.length)];
+    s.style.left = (x || innerWidth / 2) + 'px';
+    s.style.top = (y || innerHeight / 2) + 'px';
+    s.style.setProperty('--dx', (Math.random() * 260 - 130) + 'px');
+    s.style.setProperty('--dy', (-Math.random() * 190 - 40) + 'px');
+    s.style.setProperty('--rot', (Math.random() * 240 - 120) + 'deg');
+    s.style.animationDelay = (Math.random() * 0.14) + 's';
+    wrap.appendChild(s);
+    setTimeout(() => s.remove(), 1400);
+  }
+}
+
+/* =========================================================
+   页签切换
+   ========================================================= */
+$('tabCard').addEventListener('click', () => {
+  $('tabCard').classList.add('on'); $('tabTable').classList.remove('on');
+  $('viewCard').classList.add('on'); $('viewTable').classList.remove('on');
+});
+$('tabTable').addEventListener('click', () => {
+  $('tabTable').classList.add('on'); $('tabCard').classList.remove('on');
+  $('viewTable').classList.add('on'); $('viewCard').classList.remove('on');
+});
+
+/* 声母表 */
+const gi = $('gridInit');
+INITIALS.forEach(o => {
+  const b = document.createElement('div');
+  b.className = 'cellbtn';
+  b.innerHTML = '<span class="p"></span><span class="h"></span>';
+  b.querySelector('.p').textContent = o.p;
+  b.querySelector('.h').textContent = o.h;
+  b.addEventListener('click', () => { if(!busy) say(o.h, 0.7); });
+  gi.appendChild(b);
+});
+
+/* 韵母表 */
+const gf = $('gridFinal');
+FINALS.forEach(o => {
+  const b = document.createElement('div');
+  b.className = 'cellbtn';
+  b.innerHTML = '<span class="p"></span><span class="h"></span>';
+  b.querySelector('.p').textContent = o.p;
+  b.querySelector('.h').textContent = o.say;
+  b.addEventListener('click', () => { if(!busy) say(o.say, 0.7); });
+  gf.appendChild(b);
+});
+
+/* 四声 */
+const gt = $('gridTone');
+TONES.forEach(o => {
+  const b = document.createElement('div');
+  b.className = 'cellbtn';
+  b.innerHTML = '<span class="p" style="font-size:26px"></span><span class="h"></span>';
+  b.querySelector('.p').textContent = o.d;
+  b.querySelector('.h').textContent = o.n;
+  b.addEventListener('click', () => { if(!busy) say(o.s, 0.65); });
+  gt.appendChild(b);
+});
+
+/* 初始化 */
+$('starNum').textContent = stars;
+render();
+</script>
+</body>
+</html>
